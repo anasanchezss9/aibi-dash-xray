@@ -1,0 +1,12 @@
+command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
+
+env:
+  - name: DATABRICKS_WAREHOUSE_ID
+    valueFrom: sql-warehouse
+  - name: XRAY_LLM_ENDPOINT
+    valueFrom: llm
+  # Caminho do Volume do histórico: o mesmo da variável `volume` do bundle, no formato /Volumes/<catalogo>/<schema>/<volume>
+  - name: XRAY_VOLUME
+    value: "/Volumes/main/dash_xray/historico"
+  - name: XRAY_DIAS
+    value: "30"

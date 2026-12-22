@@ -1,0 +1,39 @@
+# AI/BI Dash X-Ray · Databricks Asset Bundle
+#
+#   databricks bundle deploy -t <alvo> -p <perfil>
+#   python install/pos_deploy.py --profile <perfil>   # grants do SP do app (catálogo, schema, volume, system tables)
+#   databricks bundle run aibi_dash_xray -t <alvo> -p <perfil>
+
+bundle:
+  name: aibi-dash-xray
+
+include:
+  - resources/*.yml
+
+sync:
+  exclude:
+    - frontend/**
+    - tests/**
+    - demo/**
+    - docs/**
+
+variables:
+  warehouse_id:
+    description: SQL warehouse (serverless recomendado) usado nas leituras de metadados e no EXPLAIN
+  llm_endpoint:
+    description: Endpoint da Foundation Model API para a reescrita de datasets
+    default: databricks-claude-sonnet-5-5
+  volume:
+    description: Volume onde o app grava o histórico de análises (catalogo.schema.volume). Crie antes do deploy.
+
+targets:
+  # Aponte o perfil da CLI para o workspace e informe as variáveis:
+  #   databricks bundle deploy -t dev -p <perfil> --var warehouse_id=<id> --var volume=<cat.schema.vol>
+  dev:
+    default: true
+    mode: development
+
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
