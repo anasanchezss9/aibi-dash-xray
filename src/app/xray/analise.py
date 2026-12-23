@@ -15,14 +15,17 @@ from .coleta import Coletor
 from .estatica import analise_estatica, tokens_de_colunas
 from .sql import Executor
 
-ETAPAS = [("definicao", "Lendo a definição do dashboard"), ("logica", "Analisando datasets, widgets e filtros"),
-          ("tabelas", "Resolvendo views e perfilando as tabelas"), ("consultas", "Lendo o histórico de consultas (system.query.history)"),
-          ("achados", "Aplicando as regras e calculando a nota")]
+ETAPAS = [("definicao", "Lendo a definição do dashboard", "Reading the dashboard definition"),
+          ("logica", "Analisando datasets, widgets e filtros", "Analyzing datasets, widgets and filters"),
+          ("tabelas", "Resolvendo views e perfilando as tabelas", "Resolving views and profiling the tables"),
+          ("consultas", "Lendo o histórico de consultas (system.query.history)", "Reading query history (system.query.history)"),
+          ("achados", "Aplicando as regras e calculando a nota", "Applying the rules and computing the score")]
 
 
 class Progresso:
     def __init__(self):
-        self.etapas = {k: {"id": k, "rotulo": r, "status": "pendente", "detalhe": "", "fracao": 0.0} for k, r in ETAPAS}
+        self.etapas = {k: {"id": k, "rotulo": r, "rotulo_en": r_en, "status": "pendente", "detalhe": "", "detalhe_en": "", "fracao": 0.0}
+                       for k, r, r_en in ETAPAS}
         self.status = "rodando"
         self.erro = None
         self.lock = threading.Lock()
@@ -31,14 +34,21 @@ class Progresso:
         with self.lock:
             self.etapas[k].update(status="rodando", t0=time.time())
 
+    @staticmethod
+    def _par(detalhe):
+        """detalhe é texto (igual nos dois idiomas) ou o par (português, inglês)."""
+        return detalhe if isinstance(detalhe, tuple) else (detalhe, detalhe)
+
     def fim(self, k, detalhe="", status="ok"):
+        pt, en = self._par(detalhe)
         with self.lock:
             e = self.etapas[k]
-            e.update(status=status, detalhe=detalhe, fracao=1.0, segundos=round(time.time() - e.get("t0", time.time()), 1))
+            e.update(status=status, detalhe=pt, detalhe_en=en, fracao=1.0, segundos=round(time.time() - e.get("t0", time.time()), 1))
 
     def parcial(self, k, detalhe, fracao):
+        pt, en = self._par(detalhe)
         with self.lock:
-            self.etapas[k].update(detalhe=detalhe, fracao=fracao)
+            self.etapas[k].update(detalhe=pt, detalhe_en=en, fracao=fracao)
 
     def snapshot(self):
         with self.lock:
@@ -72,7 +82,9 @@ def executar(*, w_usuario: WorkspaceClient, warehouse_id: str, w_dash: Workspace
 
     pr.inicio("logica")
     est = analise_estatica(defin)
-    pr.fim("logica", f"{len(est['datasets'])} datasets · {len(est['paginas'])} páginas · {est['total_consultas']} consultas de widgets")
+    nd, np_, nq = len(est['datasets']), len(est['paginas']), est['total_consultas']
+    pr.fim("logica", (f"{nd} datasets · {np_} páginas · {nq} consultas de widgets",
+                      f"{nd} datasets · {np_} pages · {nq} widget queries"))
 
     pr.inicio("tabelas")
     citadas = set()
@@ -81,7 +93,7 @@ def executar(*, w_usuario: WorkspaceClient, warehouse_id: str, w_dash: Workspace
     objetos = col.resolver(citadas) if citadas else {}
     col.detalhar_todos(objetos, tokens_de_colunas(defin), contar_linhas) if objetos else None
     acessiveis = sum(1 for o in objetos.values() if o.get("tipo"))
-    pr.fim("tabelas", f"{len(objetos)} objetos ({acessiveis} acessíveis)")
+    pr.fim("tabelas", (f"{len(objetos)} objetos ({acessiveis} acessíveis)", f"{len(objetos)} objects ({acessiveis} accessible)"))
 
     pr.inicio("consultas")
     hist = None
@@ -89,10 +101,15 @@ def executar(*, w_usuario: WorkspaceClient, warehouse_id: str, w_dash: Workspace
         hist = col.historico(dashboard_id, dias, est["datasets"])
         n = ((hist or {}).get("resumo") or {}).get("consultas") or 0
         indisponivel = any(e.get("transitorio") and e["etapa"].startswith("query.history") for e in erros)
-        pr.fim("consultas", f"{n} consultas em {dias} dias" if n else (
-            "system.query.history indisponível no momento (sincronizando)" if indisponivel else "sem consultas no período ou sem acesso"))
+        if n:
+            pr.fim("consultas", (f"{n} consultas em {dias} dias", f"{n} queries in {dias} days"))
+        elif indisponivel:
+            pr.fim("consultas", ("system.query.history indisponível no momento (sincronizando)",
+                                 "system.query.history unavailable right now (syncing)"))
+        else:
+            pr.fim("consultas", ("sem consultas no período ou sem acesso", "no queries in the period, or no access"))
     else:
-        pr.fim("consultas", "modo arquivo: sem histórico", status="pulado")
+        pr.fim("consultas", ("modo arquivo: sem histórico", "file mode: no history"), status="pulado")
 
     pr.inicio("achados")
     whs = set(((hist or {}).get("resumo") or {}).get("warehouses") or [])
@@ -103,7 +120,7 @@ def executar(*, w_usuario: WorkspaceClient, warehouse_id: str, w_dash: Workspace
     achados = regras.gerar_achados(est, objetos, hist, warehouses)
     tem_hist = (((hist or {}).get("resumo") or {}).get("consultas") or 0) >= regras.MIN_CONSULTAS
     nota = regras.nota(achados, tem_hist, acessiveis > 0, (((hist or {}).get("resumo") or {}).get("p95_total_ms")))
-    pr.fim("achados", f"nota {nota['geral']} · {len(achados)} achados")
+    pr.fim("achados", (f"nota {nota['geral']} · {len(achados)} achados", f"score {nota['geral']} · {len(achados)} findings"))
 
     for o in objetos.values():
         o["usado_por"] = sorted(x for x in o.get("usado_por", set()) if x)

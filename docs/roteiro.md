@@ -1,41 +1,40 @@
-# Roteiro da demo · AI/BI Dash X-Ray (10 minutos)
+# Demo script · AI/BI Dash X-Ray (10 minutes)
 
-**A dor que abre a conversa:** "o painel no Power BI era rápido; no Databricks, cada filtro leva quase um minuto".
-Quase sempre o problema não é o volume: é a lógica de pipeline dentro do dashboard (CTEs, joins, conversões de
-tipo e window functions refeitas a cada widget) e tabelas sem organização física.
+**The pain that opens the conversation:** "the dashboard in Power BI was fast; on Databricks, every filter takes almost a minute."
+Almost always the problem is not the volume: it is the pipeline logic inside the dashboard (CTEs, joins, type conversions and
+window functions recomputed for every widget), and tables with no physical organization.
 
-## 1. O dashboard lento (1 min)
-Abra **X-Ray Demo · Aderência ao Plano (versão lenta)**. Mostre a página Visão Geral (29 consultas ao abrir) e a
-página Filtros (14 filtros). Diga que ele foi montado como em muitos clientes: o SQL veio do BI antigo, as datas
-chegam como texto da planilha do plano e o mesmo bloco de lógica foi copiado em vários datasets.
+## 1. The slow dashboard (1 min)
+Open **X-Ray Demo · Aderência ao Plano (versão lenta)**. Show the Overview page (29 queries on opening) and the Filters page
+(14 filters). Explain that it was built as in many customers: the SQL came from the old BI tool, the dates arrive as text from
+the plan spreadsheet, and the same block of logic was copied across several datasets.
 
-## 2. O raio-x (2 min)
-No app, escolha o dashboard na lista e clique em **Raio-X**. Mostre as etapas ao vivo e reforce:
-roda **com a identidade de quem usa**, só lê metadados e não altera nada.
-- Nota **Crítico** (em torno de 30), com as subnotas de lógica, tabelas e consultas reais (p95 acima de 10 s).
-- **Raio-X:** o dataset "Aderência por Linha" tem 11 CTEs e é refeito por 24 widgets.
-- **Consultas por página:** por que a Visão Geral pesa.
+## 2. The X-ray (2 min)
+In the app, pick the dashboard from the list and click **X-Ray**. Show the live steps and stress that it runs **with the identity
+of the person using it**, only reads metadata, and changes nothing.
+- A **Critical** score (around 30), with the logic, tables and real-queries subscores (p95 above 10 s).
+- **Dataset X-ray:** the "Aderência por Linha" dataset has 11 CTEs and is recomputed by 24 widgets.
+- **Queries per page:** why the Overview page is heavy.
 
-## 3. Achados e receitas (3 min)
-Abra a aba **Achados e receitas** e percorra três:
-- **D03 · Transformação pesada:** o porquê e o exemplo de tabela gold.
-- **D09 · Conversão de tipo:** `DATE(dt_fechamento) BETWEEN ...` impede o data skipping. Mostre o "antes e depois".
-- **T02 · Arquivos pequenos:** 1.500 arquivos de 30 KB na tabela de produção.
-Mostre também a aba **Tabelas**, com datas e números guardados como texto.
+## 3. Findings and fixes (3 min)
+Open the **Findings and fixes** tab and go through three:
+- **D03 · Heavy transformation:** the reason and the gold table example.
+- **D09 · Type conversion:** `DATE(dt_fechamento) BETWEEN ...` blocks data skipping. Show the "before and after".
+- **T02 · Small files:** 1,500 files of 30 KB in the production table.
+Also show the **Tables** tab, with dates and numbers stored as text.
 
-## 4. Reescrita com IA (3 min)
-Clique em **Reescrever com IA** no dataset "Aderência por Linha". Enquanto roda (cerca de 1 minuto), explique:
-o modelo recebe só metadados e a proposta é validada com **EXPLAIN** no warehouse, embutindo a gold como CTE.
-Mostre o DDL da gold com `CLUSTER BY`, o novo SQL (um `SELECT` simples) e a lista "validar antes de aplicar".
+## 4. AI rewrite (3 min)
+Click **Rewrite with AI** on the "Aderência por Linha" dataset. While it runs (about 1 minute), explain: the model receives only
+metadata, and the proposal is validated with **EXPLAIN** on the warehouse, embedding the gold table as a CTE.
+Show the gold table DDL with `CLUSTER BY`, the new SQL (a simple `SELECT`) and the "check before applying" list.
 
-## 5. O antes e depois (1 min)
-Analise a **versão otimizada** (mesma informação, lendo a gold): lógica e tabelas com nota **100** e consultas
-executando em menos de 1 s. A nota geral ainda cai por causa da **fila do warehouse** compartilhado da demo, o que
-mostra o X-Ray separando o que é lógica do que é infraestrutura. Abra o **Relatório PDF** para
-mostrar o que o time leva para a reunião. Feche com o modo offline: o SA sem acesso ao ambiente recebe o
-`.lvdash.json` e já entrega o diagnóstico.
+## 5. Before and after (1 min)
+Analyze the **optimized version** (same information, reading the gold table): logic and tables with a score of **100** and queries
+running in under 1 s. The overall score still drops because of the **warehouse queue** of the shared demo warehouse, which shows
+X-Ray separating logic from infrastructure. Open the **PDF report** to show what the team takes to the meeting. Close with offline
+mode: the SA without access to the environment receives the `.lvdash.json` and gets the diagnosis anyway.
 
-## Perguntas frequentes
-- **Precisa de acesso aos dados?** Não. Só metadados; no modo offline, nem acesso ao workspace.
-- **Altera alguma coisa?** Não. O único arquivo gravado é o JSON da análise, no Volume do app.
-- **E se a pessoa não tiver acesso a `system.query.history`?** A análise segue sem a parte de consultas reais.
+## Frequently asked questions
+- **Does it need access to the data?** No. Metadata only; in offline mode, not even workspace access.
+- **Does it change anything?** No. The only file written is the analysis JSON, in the app's Volume.
+- **What if the person has no access to `system.query.history`?** The analysis proceeds without the real-queries part.

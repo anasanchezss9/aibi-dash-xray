@@ -78,5 +78,8 @@ def test_relatorio_modo_arquivo_sem_historico():
          "dashboard": {"nome": "demo"}, "estatica": est, "objetos": {}, "historico": None, "achados": ach,
          "nota": regras.nota(ach, False, False)}
     env = Environment(loader=FileSystemLoader(str(RAIZ / "app" / "templates")), autoescape=select_autoescape(["html"]))
-    html = env.get_template("relatorio.html").render(a=a, receitas=regras.RECEITAS, fmt_ms=_fmt_ms_isolado, h={})
-    assert "demo" in html and "Achados e receitas" in html
+    from xray.idioma import REL, localizar, receitas_localizadas
+    for lang, titulo in (("en", "Findings and fixes"), ("pt", "Achados e receitas")):
+        html = env.get_template("relatorio.html").render(a=localizar(a, lang), receitas=receitas_localizadas(lang),
+                                                         fmt_ms=_fmt_ms_isolado, h={}, L=REL[lang])
+        assert "demo" in html and REL[lang]["achados_receitas"] in html and titulo == REL[lang]["achados_receitas"]

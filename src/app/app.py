@@ -21,6 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from xray import regras
+from xray.idioma import REL, localizar, receitas_localizadas
 from xray.analise import rodar_em_thread
 from xray.ia import Reescritor
 from xray.sql import Executor
@@ -38,6 +39,15 @@ STORE = Store(W_APP, VOLUME)
 TRABALHOS: dict = {}
 POOL = ThreadPoolExecutor(4)
 JINJA = Environment(loader=FileSystemLoader(AQUI / "templates"), autoescape=select_autoescape(["html"]))
+
+
+LANGS = ("en", "pt")
+
+
+def _lang(req: Request, corpo: dict | None = None) -> str:
+    """Idioma da tela e das respostas da IA: ?lang=en|pt (ou campo 'lang' no corpo). Padrão: inglês."""
+    l = (req.query_params.get("lang") or (corpo or {}).get("lang") or req.headers.get("x-lang") or "en").lower()
+    return l if l in LANGS else "en"
 
 
 def _usuario(req: Request) -> str:
@@ -181,7 +191,7 @@ def dashboards(req: Request, q: str = ""):
             if len(itens) >= 500:
                 break
     except Exception as e:  # noqa: BLE001
-        raise HTTPException(502, f"Não foi possível listar dashboards: {e}")
+        raise HTTPException(502, f"Could not list dashboards: {e}")
     if q:
         itens = [i for i in itens if q.lower() in (i["nome"] or "").lower() or q in (i["dashboard_id"] or "")]
     itens = [i for i in itens if i["estado"] != "TRASHED"]
@@ -192,7 +202,7 @@ def _id_de(texto: str) -> str:
     import re
     m = re.search(r"dashboardsv3/([0-9a-f]{32})", texto or "") or re.search(r"\b([0-9a-f]{32})\b", texto or "")
     if not m:
-        raise HTTPException(400, "Informe o ID ou a URL do dashboard (…/dashboardsv3/<id>)")
+        raise HTTPException(400, "Enter the dashboard ID or URL (…/dashboardsv3/<id>)")
     return m.group(1)
 
 
@@ -212,11 +222,11 @@ async def nova_analise(req: Request):
         else:
             caminho = alvo["caminho"]
         if not caminho:
-            raise HTTPException(404, "Dashboard não encontrado entre os que você pode ver. Confira o ID ou use o modo offline (.lvdash.json).")
+            raise HTTPException(404, "Dashboard not found among the ones you can see. Check the ID or use offline mode (.lvdash.json).")
         try:
             definicao = _definicao_pelo_workspace(w, caminho)
         except Exception as e:  # noqa: BLE001
-            raise HTTPException(403, f"Sem permissão para ler este dashboard com a sua identidade ({type(e).__name__}).")
+            raise HTTPException(403, f"No permission to read this dashboard with your identity ({type(e).__name__}).")
         ident = {**ident, "definicao_por": "workspace"}
     chave = uuid.uuid4().hex
     rodar_em_thread(TRABALHOS, chave, STORE.salvar, w_usuario=w, w_dash=W_APP, identidade=ident, definicao_online=definicao,
@@ -232,7 +242,7 @@ async def analise_arquivo(req: Request, arquivo: UploadFile = File(...), perfila
     try:
         defin = json.loads((await arquivo.read()).decode("utf-8"))
     except Exception:  # noqa: BLE001
-        raise HTTPException(400, "Arquivo inválido: envie o .lvdash.json exportado do dashboard")
+        raise HTTPException(400, "Invalid file: upload the .lvdash.json exported from the dashboard")
     if "datasets" not in defin and "serialized_dashboard" in defin:
         defin = json.loads(defin["serialized_dashboard"])
     w, _ = _cliente_usuario(req)
@@ -247,7 +257,7 @@ async def analise_arquivo(req: Request, arquivo: UploadFile = File(...), perfila
 def trabalho(chave: str):
     t = TRABALHOS.get(chave)
     if not t:
-        raise HTTPException(404, "trabalho não encontrado")
+        raise HTTPException(404, "job not found")
     snap = t["progresso"].snapshot()
     snap["resultado_id"] = t.get("resultado_id")
     snap["reescrita"] = t.get("reescrita")
@@ -263,7 +273,7 @@ def historico(req: Request):
 def obter(req: Request, aid: str):
     a = STORE.obter(aid)
     if not a or a.get("usuario") != _usuario(req):
-        raise HTTPException(404, "análise não encontrada")
+        raise HTTPException(404, "analysis not found")
     out = {k: v for k, v in a.items() if k != "definicao"}
     out["anterior"] = STORE.anterior(_usuario(req), (a.get("dashboard") or {}).get("dashboard_id"), a["criado_em"])
     return JSONResponse(json.loads(json.dumps(out, default=str)))
@@ -273,36 +283,39 @@ def obter(req: Request, aid: str):
 def baixar_definicao(req: Request, aid: str):
     a = STORE.obter(aid)
     if not a or a.get("usuario") != _usuario(req):
-        raise HTTPException(404, "análise não encontrada")
+        raise HTTPException(404, "analysis not found")
     return JSONResponse(a.get("definicao") or {})
 
 
 @app.get("/api/receitas")
 def receitas():
-    return {k: {**v, "links": [{"rotulo": r, "url": u} for r, u in v.get("links", [])]} for k, v in regras.RECEITAS.items()}
+    return {k: {**v, "links": [{"rotulo": r, "rotulo_en": r_en, "url": u} for r, r_en, u in v.get("links", [])]}
+            for k, v in regras.RECEITAS.items()}
 
 
 @app.post("/api/analises/{aid}/reescrever")
 async def reescrever(req: Request, aid: str):
     corpo = await req.json()
+    lang = _lang(req, corpo)
     a = STORE.obter(aid)
     if not a or a.get("usuario") != _usuario(req):
-        raise HTTPException(404, "análise não encontrada")
+        raise HTTPException(404, "analysis not found")
     ds = next((d for d in a["estatica"]["datasets"] if d["nome"] == corpo.get("dataset")), None)
     if not ds:
-        raise HTTPException(404, "dataset não encontrado")
+        raise HTTPException(404, "dataset not found")
     w_u, _ = _cliente_usuario(req)
     rees = Reescritor(W_APP, LLM, Executor(w_u, a["parametros"].get("warehouse_analise") or WAREHOUSE_ID))
     chave = uuid.uuid4().hex
     from xray.analise import Progresso
     pr = Progresso()
     pr.etapas = {"ia": {"id": "ia", "rotulo": f"Reescrevendo {ds['nome']} com IA e validando com EXPLAIN", "status": "rodando",
-                        "detalhe": "", "fracao": 0.0}}
+                        "rotulo_en": f"Rewriting {ds['nome']} with AI and validating with EXPLAIN",
+                        "detalhe": "", "detalhe_en": "", "fracao": 0.0}}
     TRABALHOS[chave] = {"progresso": pr}
 
     def alvo():
         try:
-            r = rees.reescrever(ds, a["achados"], a.get("objetos") or {}, a.get("historico"))
+            r = rees.reescrever(ds, a["achados"], a.get("objetos") or {}, a.get("historico"), lang=lang)
             STORE.salvar_reescrita(aid, ds["nome"], r)
             TRABALHOS[chave]["reescrita"] = r
             pr.etapas["ia"].update(status="ok", fracao=1.0)
@@ -323,9 +336,11 @@ def _fmt_ms(v):
 def relatorio(req: Request, aid: str):
     a = STORE.obter(aid)
     if not a or a.get("usuario") != _usuario(req):
-        raise HTTPException(404, "análise não encontrada")
+        raise HTTPException(404, "analysis not found")
+    lang = _lang(req)
     tpl = JINJA.get_template("relatorio.html")
-    return tpl.render(a=a, receitas=regras.RECEITAS, fmt_ms=_fmt_ms, h=((a.get("historico") or {}).get("resumo") or {}))
+    return tpl.render(a=localizar(a, lang), receitas=receitas_localizadas(lang), fmt_ms=_fmt_ms, L={**REL[lang]},
+                      h=((a.get("historico") or {}).get("resumo") or {}))
 
 
 @app.get("/api/saude")
@@ -341,7 +356,7 @@ if STATIC.exists():
 @app.get("/{caminho:path}")
 def spa(caminho: str):
     if caminho.startswith("api/"):
-        raise HTTPException(404, "rota não encontrada")
+        raise HTTPException(404, "route not found")
     idx = STATIC / "index.html"
     if idx.exists():
         return FileResponse(idx)

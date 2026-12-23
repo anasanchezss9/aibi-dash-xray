@@ -38,9 +38,10 @@ Princípios (do cookbook de performance sub-segundo):
 - metric_view_yaml, quando fizer sentido: use "version: 1.1", "source" apontando para a gold (ou a tabela original),
   "dimensions" e "measures"; medidas acumuladas com "window: [{order: <dimensão de data>, range: cumulative}]".
 - O "resumo" descreve o problema e a proposta para quem vai ler, nunca o processo de validação ou tentativas anteriores.
+- Escreva TODOS os textos livres (resumo, mudancas, ganho_esperado, riscos, validar, gold.atualizacao) <<IDIOMA>>.
 
 Responda SOMENTE um JSON válido, sem markdown, com as chaves:
-{"resumo": "2 a 3 frases em português sobre o problema e a proposta",
+{"resumo": "2 a 3 frases <<IDIOMA>> sobre o problema e a proposta",
  "estrategia": "gold_table" | "simplificar_dataset" | "metric_view" | "ja_otimizado",
  "gold": {"nome": "<catalogo>.<schema>.<tabela>", "select": "SELECT ... (sem CREATE)", "cluster_by": ["col"], "atualizacao": "quando/como atualizar"} ou null,
  "dataset_sql": "novo SQL do dataset (se usar a gold, referencie pelo mesmo nome de gold.nome)",
@@ -48,6 +49,13 @@ Responda SOMENTE um JSON válido, sem markdown, com as chaves:
  "mudancas": [{"o_que": "...", "por_que": "..."}],
  "ganho_esperado": "frase curta e honesta (sem números inventados)",
  "riscos": ["..."], "validar": ["o que conferir antes de aplicar"]}"""
+
+
+IDIOMAS = {"en": "in English", "pt": "em português"}
+
+
+def sistema(lang: str = "en") -> str:
+    return SISTEMA.replace("<<IDIOMA>>", IDIOMAS.get(lang, IDIOMAS["en"]))
 
 
 def _json(texto: str) -> dict:
@@ -72,7 +80,7 @@ class Reescritor:
         return conteudo
 
     @staticmethod
-    def contexto(ds: dict, achados: list, objetos: dict, hist: dict | None) -> dict:
+    def contexto(ds: dict, achados: list, objetos: dict, hist: dict | None, lang: str = "en") -> dict:
         tabelas = {}
         for t in ds["tabelas"]:
             o = objetos.get(t) or {}
@@ -85,7 +93,8 @@ class Reescritor:
             "sql": ds["sql"][:14000], "dimensoes": ds["dimensoes"][:60], "medidas": ds["medidas"][:80],
             "filtro_do_dataset": ds.get("filtro"), "parametros": ds["parametros"],
             "consultas_de_widgets": ds["consultas_widgets"], "uso_real_30d": uso,
-            "achados": [{"regra": a["regra"], "titulo": a["titulo"], "detalhe": a["detalhe"]} for a in achados if a.get("dataset") == ds["nome"]
+            "achados": [{"regra": a["regra"], "titulo": a["titulo_en" if lang == "en" else "titulo"],
+                         "detalhe": a["detalhe_en" if lang == "en" else "detalhe"]} for a in achados if a.get("dataset") == ds["nome"]
                         or (a["categoria"] == "tabelas" and a["alvo"] in ds["tabelas"])],
             "tabelas": tabelas,
         }
@@ -124,9 +133,9 @@ class Reescritor:
             res.update(dataset_ok=ok, dataset_erro=err or None)
         return res
 
-    def reescrever(self, ds: dict, achados: list, objetos: dict, hist: dict | None) -> dict:
-        ctx = self.contexto(ds, achados, objetos, hist)
-        msgs = [{"role": "system", "content": SISTEMA},
+    def reescrever(self, ds: dict, achados: list, objetos: dict, hist: dict | None, lang: str = "en") -> dict:
+        ctx = self.contexto(ds, achados, objetos, hist, lang)
+        msgs = [{"role": "system", "content": sistema(lang)},
                 {"role": "user", "content": "Dataset e contexto (JSON):\n" + json.dumps(ctx, ensure_ascii=False, default=str)}]
         t0 = time.time()
         tentativas = []

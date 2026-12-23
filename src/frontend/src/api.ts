@@ -1,11 +1,13 @@
+import { LANG, LOCALE } from './i18n'
+
 export type Sev = 'alta' | 'media' | 'baixa'
 
 export interface Achado {
   regra: string; severidade: Sev; categoria: 'dashboard' | 'tabelas' | 'consultas'; alvo: string
-  titulo: string; detalhe: string; dataset?: string | null; evidencia: Record<string, unknown>
+  titulo: string; titulo_en?: string; detalhe: string; detalhe_en?: string; dataset?: string | null; evidencia: Record<string, unknown>
 }
 export interface Nota {
-  geral: number; faixa: 'saudavel' | 'atencao' | 'lento' | 'critico'; faixa_label: string
+  geral: number; faixa: 'saudavel' | 'atencao' | 'lento' | 'critico'; faixa_label: string; faixa_label_en?: string
   dashboard: number; tabelas: number | null; consultas: number | null; contagem: Record<Sev, number>; teto_por_p95?: number | null
 }
 export interface Dataset {
@@ -52,11 +54,14 @@ export interface Analise {
   estatica: { datasets: Dataset[]; paginas: Pagina[]; total_consultas: number; tabelas_lidas_por_datasets: Record<string, string[]>; variaveis: string[] }
   objetos: Record<string, Objeto>; historico: Historico | null
   warehouses: { warehouse_id: string; warehouse_name: string; warehouse_type: string; warehouse_size: string; min_clusters: number; max_clusters: number; auto_stop_minutes: number }[]
-  achados: Achado[]; nota: Nota; erros_de_coleta: { etapa: string; erro: string }[]
+  achados: Achado[]; nota: Nota; erros_de_coleta: { etapa: string; erro: string; erro_en?: string }[]
   reescritas?: Record<string, Reescrita>; anterior?: ResumoAnalise | null
 }
-export interface Receita { titulo: string; porque: string; como: string[]; exemplo?: string; links: { rotulo: string; url: string }[] }
-export interface Etapa { id: string; rotulo: string; status: 'pendente' | 'rodando' | 'ok' | 'pulado' | 'erro'; detalhe: string; fracao: number; segundos?: number }
+export interface Receita {
+  titulo: string; titulo_en?: string; porque: string; porque_en?: string; como: string[]; como_en?: string[]
+  exemplo?: string; links: { rotulo: string; rotulo_en?: string; url: string }[]
+}
+export interface Etapa { id: string; rotulo: string; rotulo_en?: string; status: 'pendente' | 'rodando' | 'ok' | 'pulado' | 'erro'; detalhe: string; detalhe_en?: string; fracao: number; segundos?: number }
 export interface Trabalho { status: 'rodando' | 'ok' | 'erro'; erro: string | null; etapas: Etapa[]; resultado_id?: string | null; reescrita?: Reescrita | null }
 export interface DashboardItem { dashboard_id: string; nome: string; caminho: string; atualizado_em: string }
 export interface Quem { email: string; obo: boolean; definicao_por: string; warehouse_id: string; llm: string }
@@ -70,29 +75,35 @@ async function j<T>(r: Response): Promise<T> {
   return r.json() as Promise<T>
 }
 
+// Todas as rotas recebem o idioma da tela: as respostas da IA e do relatório saem nele.
+const u = (caminho: string) => `${caminho}${caminho.includes('?') ? '&' : '?'}lang=${LANG}`
+
 export const api = {
-  quem: () => fetch('/api/whoami').then(r => j<Quem>(r)),
-  dashboards: () => fetch('/api/dashboards').then(r => j<{ itens: DashboardItem[]; completo: boolean }>(r)),
-  historico: () => fetch('/api/analises').then(r => j<{ itens: ResumoAnalise[] }>(r)),
-  receitas: () => fetch('/api/receitas').then(r => j<Record<string, Receita>>(r)),
-  analise: (id: string) => fetch(`/api/analises/${id}`).then(r => j<Analise>(r)),
-  trabalho: (k: string) => fetch(`/api/trabalhos/${k}`).then(r => j<Trabalho>(r)),
-  iniciar: (dashboard: string, dias: number) => fetch('/api/analises', {
+  quem: () => fetch(u('/api/whoami')).then(r => j<Quem>(r)),
+  dashboards: () => fetch(u('/api/dashboards')).then(r => j<{ itens: DashboardItem[]; completo: boolean }>(r)),
+  historico: () => fetch(u('/api/analises')).then(r => j<{ itens: ResumoAnalise[] }>(r)),
+  receitas: () => fetch(u('/api/receitas')).then(r => j<Record<string, Receita>>(r)),
+  analise: (id: string) => fetch(u(`/api/analises/${id}`)).then(r => j<Analise>(r)),
+  trabalho: (k: string) => fetch(u(`/api/trabalhos/${k}`)).then(r => j<Trabalho>(r)),
+  iniciar: (dashboard: string, dias: number) => fetch(u('/api/analises'), {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dashboard, dias }),
   }).then(r => j<{ trabalho: string }>(r)),
   enviarArquivo: (f: File, perfilar: boolean) => {
     const fd = new FormData(); fd.append('arquivo', f); fd.append('perfilar_tabelas', perfilar ? 'sim' : 'nao')
-    return fetch('/api/analises/arquivo', { method: 'POST', body: fd }).then(r => j<{ trabalho: string }>(r))
+    return fetch(u('/api/analises/arquivo'), { method: 'POST', body: fd }).then(r => j<{ trabalho: string }>(r))
   },
-  reescrever: (id: string, dataset: string) => fetch(`/api/analises/${id}/reescrever`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dataset }),
+  reescrever: (id: string, dataset: string) => fetch(u(`/api/analises/${id}/reescrever`), {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dataset, lang: LANG }),
   }).then(r => j<{ trabalho: string }>(r)),
+  relatorio: (id: string) => u(`/api/analises/${id}/relatorio`),
 }
 
-export const fmtMs = (v?: number | null) => v == null ? '–' : v >= 1000 ? `${(v / 1000).toFixed(1).replace('.', ',')} s` : `${Math.round(v)} ms`
+export const fmtMs = (v?: number | null) => v == null ? '–' : v >= 1000 ? `${(v / 1000).toLocaleString(LOCALE(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s` : `${Math.round(v)} ms`
 export const fmtPct = (v?: number | null) => v == null ? '–' : `${Math.round(v * 100)}%`
-export const fmtNum = (v?: number | null) => v == null ? '–' : v.toLocaleString('pt-BR')
-export const fmtDec = (v?: number | null, casas = 1) => v == null ? '–' : v.toLocaleString('pt-BR', { maximumFractionDigits: casas })
+export const fmtNum = (v?: number | null) => v == null ? '–' : v.toLocaleString(LOCALE())
+export const fmtDec = (v?: number | null, casas = 1) => v == null ? '–' : v.toLocaleString(LOCALE(), { maximumFractionDigits: casas })
 export const fmtSeg = (v?: number | null) => v == null ? '–' : `${fmtDec(v, v >= 100 ? 0 : 1)} s`
-export const fmtData = (s?: string) => s ? new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '–'
-export const SEV_LABEL: Record<Sev, string> = { alta: 'Alta', media: 'Média', baixa: 'Baixa' }
+export const fmtData = (s?: string) => s ? new Date(s).toLocaleString(LOCALE(), { dateStyle: 'short', timeStyle: 'short' }) : '–'
+export const SEV_LABEL_PT: Record<Sev, string> = { alta: 'Alta', media: 'Média', baixa: 'Baixa' }
+export const SEV_LABEL_EN: Record<Sev, string> = { alta: 'High', media: 'Medium', baixa: 'Low' }
+export const sevLabel = (s: Sev) => (LANG === 'en' ? SEV_LABEL_EN : SEV_LABEL_PT)[s]

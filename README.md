@@ -1,129 +1,132 @@
+[English](README.md) · [Português](README_pt.md)
+
 # AI/BI Dash X-Ray
 
-> Raio-x de performance para dashboards AI/BI da Databricks: o que está lento, por quê e como corrigir, no dashboard e
-> nas tabelas que ele usa, com receitas, exemplo de código e reescrita dos datasets por IA.
->
-> *Performance X-ray for Databricks AI/BI dashboards: what is slow, why, and how to fix it — in the dashboard logic and
-> in the tables behind it — with fix recipes, code examples and AI-assisted dataset rewrites validated with EXPLAIN.*
+> Performance X-ray for Databricks AI/BI dashboards: what is slow, why, and how to fix it, in the dashboard logic and
+> in the tables it uses, with fix recipes, code examples and AI-assisted dataset rewrites validated with EXPLAIN.
 
-![Raio-X de um dashboard](docs/img/01-raio-x.png)
+![Dashboard X-ray](docs/img/01-raio-x.png)
 
-## Por que existe
+## Why it exists
 
-Em migrações de Power BI ou Tableau para AI/BI, é comum ouvir "lá era rápido, aqui cada filtro demora". Quase nunca é o
-volume de dados:
+When migrating dashboards from Power BI or Tableau to AI/BI, a common complaint is "it was fast there, here every filter
+takes forever." It is almost never the data volume:
 
-- o SQL do BI antigo vira dataset, e cada widget refaz CTEs, joins, deduplicações e window functions do zero;
-- datas e números chegam como texto e são convertidos linha a linha, o que impede o data skipping;
-- a mesma lógica aparece copiada em vários datasets;
-- as tabelas têm milhares de arquivos pequenos e nenhum clustering.
+- the old BI SQL becomes a dataset, and every widget recomputes CTEs, joins, deduplications and window functions from scratch;
+- dates and numbers arrive as text and get converted row by row, which blocks data skipping;
+- the same logic is copied across several datasets;
+- the tables have thousands of small files and no clustering.
 
-O X-Ray transforma esse diagnóstico, hoje manual, num processo de minutos.
+X-Ray turns this diagnosis, today manual, into a process of minutes.
 
-## O que ele faz
+## What it does
 
 | | |
 |---|---|
-| **Nota de 0 a 100** | Subnotas de lógica, tabelas e consultas reais. A nota é limitada pelo p95 real, para que um dashboard lento nunca saia como "saudável". |
-| **Raio-X** | Datasets ordenados pelo tempo real gasto (CTEs, joins, window functions, consultas de widgets) e consultas por página. |
-| **Achados e receitas** | 30 regras (D = lógica, T = tabelas, Q = consultas reais), cada uma com o porquê, como corrigir, exemplo de código e links da documentação. |
-| **Tabelas** | Resolve views e metric views até a origem: tamanho, arquivos, clustering, último OPTIMIZE, datas e números guardados como texto, colunas sem estatística. |
-| **Consultas reais** | `system.query.history`: p50 e p95 por dia, uso por hora, fila no warehouse, compilação, pruning, cache e os formatos de consulta que mais pesam, associados a cada dataset. |
-| **Reescrita com IA** | Propõe a tabela gold, o novo SQL do dataset e a metric view. Valida com `EXPLAIN`, embutindo a gold como CTE, sem criar nada, e devolve o erro ao modelo para uma correção. |
-| **Relatório e histórico** | Relatório para imprimir em PDF e histórico de análises para acompanhar o antes e depois. |
-| **Modo offline** | Envie só o `.lvdash.json` exportado: a lógica do dashboard já basta para o diagnóstico. |
+| **Score from 0 to 100** | Subscores for logic, tables and real queries. The score is capped by the real p95, so a slow dashboard never comes out as "healthy". |
+| **X-ray** | Datasets sorted by the real time they spend (CTEs, joins, window functions, widget queries), and queries per page. |
+| **Findings and fixes** | 30 rules (D = logic, T = tables, Q = real queries), each with the reason, how to fix it, a code example and links to the documentation. |
+| **Tables** | Resolves views and metric views down to the source: size, files, clustering, last OPTIMIZE, dates and numbers stored as text, columns without statistics. |
+| **Real queries** | `system.query.history`: p50 and p95 per day, usage by hour, warehouse queue, compilation, pruning, cache, and the query shapes that weigh the most, linked to each dataset. |
+| **AI rewrite** | Proposes the gold table, the new dataset SQL and the metric view. Validates with `EXPLAIN`, embedding the gold table as a CTE, without creating anything, and sends errors back to the model for a fix. |
+| **Report and history** | Printable PDF report and analysis history, to track the before and after. |
+| **Offline mode** | Upload only the exported `.lvdash.json`: the dashboard logic is enough for the diagnosis. |
 
-![Achado com receita](docs/img/02-achado-receita.png)
+![Finding with its fix](docs/img/02-achado-receita.png)
 
-![Reescrita com IA validada com EXPLAIN](docs/img/03-reescrita-ia.png)
+![AI rewrite validated with EXPLAIN](docs/img/03-reescrita-ia.png)
 
-## Segurança e privacidade
+The interface is in English by default. Use the **EN | PT** switch in the header to change the language; the choice is
+remembered in the browser, and `?lang=pt` or `?lang=en` in the URL selects it directly. The AI rewrites and the PDF report
+follow the selected language.
 
-- **Só leitura e só metadados.** Nenhuma tabela, view ou dashboard é alterado, e nenhuma linha de dado de negócio é lida.
-- **Com a identidade de quem usa.** O app usa autorização do usuário (escopos `sql` e `workspace.workspace`). A
-  definição do dashboard é exportada como arquivo `.lvdash.json` com o token da pessoa, e as consultas de metadados
-  (`information_schema`, `DESCRIBE DETAIL/HISTORY`, `system.query.history`, `EXPLAIN`) também rodam com esse token.
-  Cada pessoa só analisa o que já pode ver.
-- O service principal do app só chama a Foundation Model API e grava o histórico de análises num Volume.
-- O LLM recebe só metadados (SQL, dimensões, medidas, achados, perfil das tabelas e tempos).
+## Security and privacy
 
-## Como rodar
+- **Read-only and metadata-only.** No table, view or dashboard is changed, and no business data rows are read.
+- **Runs with the identity of the person using it.** The app uses user authorization (the `sql` and `workspace.workspace`
+  scopes). The dashboard definition is exported as a `.lvdash.json` file with the person's token, and the metadata queries
+  (`information_schema`, `DESCRIBE DETAIL/HISTORY`, `system.query.history`, `EXPLAIN`) also run with that token. Each person
+  only analyzes what they can already see.
+- The app's service principal only calls the Foundation Model API and writes the analysis history to a Volume.
+- The LLM receives only metadata (SQL, dimensions, measures, findings, table profile and timings).
 
-Pré-requisitos: Databricks CLI ≥ 0.250 autenticado, um SQL warehouse (serverless recomendado), um endpoint da
-Foundation Model API e um Volume para o histórico.
+## How to run
+
+Prerequisites: Databricks CLI ≥ 0.250 authenticated, a SQL warehouse (serverless recommended), a Foundation Model API
+endpoint and a Volume for the history.
 
 ```bash
 cd src
-# 1. Volume do histórico (uma vez)
-#    CREATE VOLUME <catalogo>.<schema>.historico;
-# 2. Ajuste XRAY_VOLUME em app/app.yaml para /Volumes/<catalogo>/<schema>/historico
+# 1. History Volume (once)
+#    CREATE VOLUME <catalog>.<schema>.historico;
+# 2. Set XRAY_VOLUME in app/app.yaml to /Volumes/<catalog>/<schema>/historico
 # 3. Frontend
 (cd frontend && npm install && npm run build)
 # 4. Deploy
-databricks bundle deploy -t dev -p <perfil> --var warehouse_id=<id> --var volume=<catalogo>.<schema>.historico
-python install/pos_deploy.py --profile <perfil> --volume <catalogo>.<schema>.historico
-databricks bundle run aibi_dash_xray -t dev -p <perfil>
+databricks bundle deploy -t dev -p <profile> --var warehouse_id=<id> --var volume=<catalog>.<schema>.historico
+python install/pos_deploy.py --profile <profile> --volume <catalog>.<schema>.historico
+databricks bundle run aibi_dash_xray -t dev -p <profile>
 ```
 
-Para ler o histórico de consultas, a pessoa precisa de `SELECT` em `system.query.history`. O texto das consultas
-(`statement_text`) só aparece para account admins e membros do grupo `databricks_pii_access`; sem isso, as métricas
-continuam disponíveis, mas a associação de cada consulta ao dataset fica limitada.
+To read the query history, the person needs `SELECT` on `system.query.history`. The query text (`statement_text`) only
+appears for account admins and members of the `databricks_pii_access` group; without it, the metrics remain available, but
+linking each query to its dataset is limited.
 
-### Demo com dados sintéticos
+### Demo with synthetic data
 
-A pasta `src/demo` cria um painel de manufatura fictício em duas versões: uma **lenta**, com os antipadrões mais comuns
-em campo, e uma **otimizada**, lendo tabelas gold.
+The `src/demo` folder creates a fictional manufacturing dashboard in two versions: a **slow** one, with the most common
+anti-patterns found in the field, and an **optimized** one that reads gold tables.
 
 ```bash
-python demo/rodar_sql.py <perfil> <warehouse> demo/dados_sinteticos.sql <catalogo>.<schema>
-python demo/criar_dashboards.py <perfil> <warehouse> <catalogo>.<schema> /Workspace/Shared/aibi-dash-xray/demo
+python demo/rodar_sql.py <profile> <warehouse> demo/dados_sinteticos.sql <catalog>.<schema>
+python demo/criar_dashboards.py <profile> <warehouse> <catalog>.<schema> /Workspace/Shared/aibi-dash-xray/demo
 ```
 
-### Sem app: o notebook
+### Without the app: the notebook
 
-`src/notebook/avaliar_dashboards_aibi.py` aplica as mesmas regras num notebook (compute serverless), para ambientes
-que não podem instalar apps. Ele gera um JSON com os metadados e os achados.
+`src/notebook/avaliar_dashboards_aibi.py` applies the same rules in a notebook (serverless compute), for environments that
+cannot install apps. It generates a JSON file with the metadata and the findings.
 
-### Na esteira de CI
+### In a CI pipeline
 
-O motor (`src/app/xray`) não depende do FastAPI. `estatica.analise_estatica(definicao)` e `regras.gerar_achados(...)`
-podem rodar como checagem antes de publicar um dashboard.
+The engine (`src/app/xray`) does not depend on FastAPI. `estatica.analise_estatica(definicao)` and `regras.gerar_achados(...)`
+can run as a check before publishing a dashboard.
 
 ```bash
 cd src && python -m pytest -q tests/test_motor.py
 ```
 
-## Arquitetura
+## Architecture
 
-- **Backend:** FastAPI (`src/app`), com o motor em `src/app/xray`:
-  - `estatica`: lógica do dashboard;
-  - `coleta`: metadados e histórico, em paralelo;
-  - `regras`: achados, receitas e nota;
-  - `ia`: reescrita e validação;
-  - `store`: histórico no Volume.
-- **Frontend:** React + Vite + TypeScript (`src/frontend`), compilado para `src/app/static`.
+- **Backend:** FastAPI (`src/app`), with the engine in `src/app/xray`:
+  - `estatica`: dashboard logic;
+  - `coleta`: metadata and history, in parallel;
+  - `regras`: findings, fix recipes and score (both languages);
+  - `ia`: rewrite and validation;
+  - `store`: history in the Volume;
+  - `idioma`: language selection for the screens and the PDF report.
+- **Frontend:** React + Vite + TypeScript (`src/frontend`), built to `src/app/static`. Screen texts are in the components (`t('português', 'English')`).
 - **Deploy:** Databricks Asset Bundle (`src/databricks.yml`, `src/resources`).
 
-## Armadilhas que custaram tempo
+## Pitfalls that cost time
 
-- **A API de dashboards (Lakeview) não aceita o token de autorização do usuário** com os escopos disponíveis. A saída
-  foi ler o dashboard como arquivo do workspace (`workspace.export` do `.lvdash.json`), o que ainda aplica a permissão
-  da pessoa. Na listagem, cada objeto `DASHBOARD` traz `resource_id` = `dashboard_id`.
-- **`system.query.history` é da conta toda.** Filtre por `workspace_id` e rode as consultas em paralelo. A ingestão pode
-  atrasar horas e, às vezes, responde `DELTA_SHARING_PROVISIONING_STATE_NOT_ACTIVE` enquanto ressincroniza; o app tenta
-  de novo e avisa.
-- **Datasets com dimensões e medidas viram uma view temporária** (`temp_mv__<id>`), e os widgets consultam essa view, não
-  as tabelas. Para atribuir o tempo ao dataset certo, mapeie cada `temp_mv__` pela consulta que a cria. Datasets que
-  começam com o mesmo bloco de SQL se distinguem pelo final do SQL.
-- **Datasets ligados direto a uma metric view** vêm só com `asset_name`, sem SQL.
-- **Medidas de janela de metric views são calculadas depois dos filtros.** Trocar um acumulado feito com
-  `SUM() OVER()` numa dimensão por uma medida de janela pode mudar o número exibido, se o acumulado atual ignora os
-  filtros comuns.
-- **Alguns modelos da Foundation Model API não aceitam `temperature`.**
+- **The dashboards API (Lakeview) does not accept the user's authorization token** with the available scopes. The way around
+  it was to read the dashboard as a workspace file (`workspace.export` of the `.lvdash.json`), which still applies the person's
+  permission. In the listing, each `DASHBOARD` object carries `resource_id` = `dashboard_id`.
+- **`system.query.history` covers the whole account.** Filter by `workspace_id` and run the queries in parallel. Ingestion can
+  lag by hours and sometimes answers `DELTA_SHARING_PROVISIONING_STATE_NOT_ACTIVE` while it resyncs; the app retries and warns.
+- **Datasets with dimensions and measures become a temporary view** (`temp_mv__<id>`), and the widgets query that view, not the
+  tables. To attribute time to the right dataset, map each `temp_mv__` to the query that creates it. Datasets that start with
+  the same SQL block are told apart by the end of the SQL.
+- **Datasets linked directly to a metric view** only come with `asset_name`, without SQL.
+- **Window measures in metric views are computed after the filters.** Replacing a running total done with `SUM() OVER()` on a
+  dimension with a window measure can change the displayed number, if the current running total ignores the common filters.
+- **Some Foundation Model API models do not accept `temperature`.**
 
-## Ressalvas
+## Caveats
 
-- Projeto de exemplo, sem suporte oficial. Revise antes de usar em produção.
-- As propostas da IA são validadas só quanto à compilação (`EXPLAIN`). A equivalência de resultado deve ser conferida
-  com a lista "validar antes de aplicar" de cada proposta.
-- As imagens e a demo usam dados sintéticos.
+- Example project, without official support. Review before using in production.
+- The AI proposals are validated only for compilation (`EXPLAIN`). Result equivalence must be checked with the "check before
+  applying" list of each proposal.
+- The images and the demo use synthetic data.
+- Code comments and the notebook and deploy scripts are still in Portuguese; the user interface, the README and the report are bilingual.

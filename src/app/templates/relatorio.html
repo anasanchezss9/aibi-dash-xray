@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="{{ L.html_lang }}">
 <head>
 <meta charset="utf-8">
-<title>Raio-X · {{ a.dashboard.nome }}</title>
+<title>{{ L.titulo }} · {{ a.dashboard.nome }}</title>
 <style>
 @font-face{font-family:"DM Sans";src:url("/static/fonts/dmsans-400.ttf");font-weight:400}
 @font-face{font-family:"DM Sans";src:url("/static/fonts/dmsans-700.ttf");font-weight:700}
@@ -48,63 +48,63 @@ td.num{text-align:right}
 </style>
 </head>
 <body>
-<button class="imprimir" onclick="window.print()">Salvar em PDF</button>
+<button class="imprimir" onclick="window.print()">{{ L.salvar_pdf }}</button>
 {% set n = a.nota %}
 <div class="capa">
-  <div class="marca">AI/BI DASH X-RAY · RAIO-X DE PERFORMANCE</div>
+  <div class="marca">{{ L.marca }}</div>
   <h1>{{ a.dashboard.nome }}</h1>
-  <div class="meta">Análise de {{ a.criado_em[:10] }} · {{ a.usuario }} · modo {{ 'online (workspace)' if a.modo == 'online' else 'arquivo (.lvdash.json)' }}{% if a.historico %} · histórico de {{ a.parametros.dias }} dias{% endif %}</div>
+  <div class="meta">{{ L.analise_de }} {{ a.criado_em[:10] }} · {{ a.usuario }} · {{ L.modo }} {{ L.modo_online if a.modo == 'online' else L.modo_arquivo }}{% if a.historico %} · {{ L.historico_de }} {{ a.parametros.dias }} {{ L.dias }}{% endif %}</div>
 </div>
 
 <div class="nota">
   <div class="num {{ n.faixa }}">{{ n.geral }}</div>
   <div style="flex:1">
-    <div style="font-size:14pt;font-weight:700;color:var(--navy)">{{ n.faixa_label }} · {{ n.contagem.alta }} alta · {{ n.contagem.media }} média · {{ n.contagem.baixa }} baixa</div>
+    <div style="font-size:14pt;font-weight:700;color:var(--navy)">{{ n.faixa_label }} · {{ n.contagem.alta }} {{ L.sev.alta }} · {{ n.contagem.media }} {{ L.sev.media }} · {{ n.contagem.baixa }} {{ L.sev.baixa }}</div>
     <div class="subs" style="margin-top:3mm">
-      <div class="kpi"><div class="n">{{ n.dashboard }}</div><div class="l">Dashboard (lógica)</div></div>
-      <div class="kpi"><div class="n">{{ n.tabelas if n.tabelas is not none else '–' }}</div><div class="l">Tabelas</div></div>
-      <div class="kpi"><div class="n">{{ n.consultas if n.consultas is not none else '–' }}</div><div class="l">Consultas reais</div></div>
+      <div class="kpi"><div class="n">{{ n.dashboard }}</div><div class="l">{{ L.dashboard_logica }}</div></div>
+      <div class="kpi"><div class="n">{{ n.tabelas if n.tabelas is not none else '–' }}</div><div class="l">{{ L.tabelas }}</div></div>
+      <div class="kpi"><div class="n">{{ n.consultas if n.consultas is not none else '–' }}</div><div class="l">{{ L.consultas_reais }}</div></div>
     </div>
   </div>
 </div>
 
 <div class="grid4">
-  <div class="kpi"><div class="n">{{ a.estatica.datasets|length }}</div><div class="l">datasets</div></div>
-  <div class="kpi"><div class="n">{{ a.estatica.total_consultas }}</div><div class="l">consultas de widgets</div></div>
-  <div class="kpi"><div class="n">{{ fmt_ms(h.get('p95_total_ms')) }}</div><div class="l">p95 das consultas</div></div>
-  <div class="kpi"><div class="n">{{ h.get('consultas') or '–' }}</div><div class="l">consultas no período</div></div>
+  <div class="kpi"><div class="n">{{ a.estatica.datasets|length }}</div><div class="l">{{ L.datasets }}</div></div>
+  <div class="kpi"><div class="n">{{ a.estatica.total_consultas }}</div><div class="l">{{ L.consultas_de_widgets }}</div></div>
+  <div class="kpi"><div class="n">{{ fmt_ms(h.get('p95_total_ms')) }}</div><div class="l">{{ L.p95_consultas }}</div></div>
+  <div class="kpi"><div class="n">{{ h.get('consultas') or '–' }}</div><div class="l">{{ L.consultas_periodo }}</div></div>
 </div>
-<p class="mini">Fontes: definição do dashboard, information_schema, DESCRIBE DETAIL/HISTORY e system.query.history. Só metadados: nenhuma linha de dado foi lida. Nada foi alterado no ambiente.</p>
+<p class="mini">{{ L.fontes }}</p>
 
-<h3>Prioridades</h3>
-<table><tr><th>#</th><th>Achado</th><th>Onde</th><th>Severidade</th></tr>
-{% for x in a.achados[:12] %}<tr><td>{{ loop.index }}</td><td><b>{{ x.regra }}</b> · {{ x.titulo }}<br><span class="mini">{{ x.detalhe }}</span></td><td>{{ x.alvo }}</td><td><span class="tag {{ x.severidade }}">{{ x.severidade }}</span></td></tr>{% endfor %}
+<h3>{{ L.prioridades }}</h3>
+<table><tr><th>#</th><th>{{ L.achado }}</th><th>{{ L.onde }}</th><th>{{ L.severidade }}</th></tr>
+{% for x in a.achados[:12] %}<tr><td>{{ loop.index }}</td><td><b>{{ x.regra }}</b> · {{ x.titulo }}<br><span class="mini">{{ x.detalhe }}</span></td><td>{{ x.alvo }}</td><td><span class="tag {{ x.severidade }}">{{ L.sev[x.severidade] }}</span></td></tr>{% endfor %}
 </table>
 
 <div class="secao">
-<h2>Raio-X dos datasets</h2><p class="sub">Onde o dashboard gasta</p>
-<table><tr><th>Dataset</th><th class="num">CTEs</th><th class="num">Joins</th><th class="num">Window</th><th class="num">Consultas de widgets</th><th class="num">Tempo real (s)</th></tr>
+<h2>{{ L.raiox_datasets }}</h2><p class="sub">{{ L.onde_gasta }}</p>
+<table><tr><th>Dataset</th><th class="num">CTEs</th><th class="num">Joins</th><th class="num">Window</th><th class="num">{{ L.consultas_de_widgets }}</th><th class="num">{{ L.tempo_real }}</th></tr>
 {% set tds = (a.historico or {}).get('tempo_por_dataset') or {} %}
 {% for d in a.estatica.datasets|sort(attribute='consultas_widgets', reverse=True) %}
 <tr><td>{{ d.nome }}</td><td class="num">{{ d.n_ctes }}</td><td class="num">{{ d.n_joins }}</td><td class="num">{{ d.n_window_sql + d.n_window_dimensoes }}</td><td class="num">{{ d.consultas_widgets }}</td><td class="num">{{ (tds.get(d.nome) or {}).get('tempo_total_s', '–') }}</td></tr>
 {% endfor %}</table>
-<h3>Páginas</h3>
-<table><tr><th>Página</th><th class="num">Widgets</th><th class="num">Filtros</th><th class="num">Consultas</th></tr>
+<h3>{{ L.paginas }}</h3>
+<table><tr><th>{{ L.pagina }}</th><th class="num">Widgets</th><th class="num">{{ L.filtros }}</th><th class="num">{{ L.consultas }}</th></tr>
 {% for p in a.estatica.paginas %}<tr><td>{{ p.pagina }}</td><td class="num">{{ p.widgets }}</td><td class="num">{{ p.filtros }}</td><td class="num">{{ p.consultas }}</td></tr>{% endfor %}</table>
 {% if a.objetos %}
-<h3>Tabelas</h3>
-<table><tr><th>Objeto</th><th>Tipo</th><th class="num">GB</th><th class="num">Arquivos</th><th>Clustering</th><th>Último OPTIMIZE</th></tr>
-{% for k, o in a.objetos.items() %}<tr><td>{{ k }}</td><td>{{ o.tipo or 'sem acesso' }}</td><td class="num">{{ o.tamanho_gb if o.tamanho_gb is not none else '–' }}</td><td class="num">{{ o.n_arquivos or '–' }}</td><td>{{ (o.clustering or o.particao or [])|join(', ') or '–' }}</td><td>{{ (o.ultimo_optimize or '–')[:10] }}</td></tr>{% endfor %}</table>
+<h3>{{ L.tabelas }}</h3>
+<table><tr><th>{{ L.objeto }}</th><th>{{ L.tipo }}</th><th class="num">GB</th><th class="num">{{ L.arquivos }}</th><th>Clustering</th><th>{{ L.ultimo_optimize }}</th></tr>
+{% for k, o in a.objetos.items() %}<tr><td>{{ k }}</td><td>{{ o.tipo or L.sem_acesso }}</td><td class="num">{{ o.tamanho_gb if o.tamanho_gb is not none else '–' }}</td><td class="num">{{ o.n_arquivos or '–' }}</td><td>{{ (o.clustering or o.particao or [])|join(', ') or '–' }}</td><td>{{ (o.ultimo_optimize or '–')[:10] }}</td></tr>{% endfor %}</table>
 {% endif %}
 </div>
 
 <div class="secao">
-<h2>Achados e receitas</h2><p class="sub">O porquê, como corrigir e exemplo</p>
+<h2>{{ L.achados_receitas }}</h2><p class="sub">{{ L.receitas_sub }}</p>
 {% for x in a.achados %}{% set r = receitas.get(x.regra, {}) %}
 <div class="achado {{ x.severidade }}">
-  <div class="topo"><span class="tag {{ x.severidade }}">{{ x.severidade }}</span><h4>{{ x.regra }} · {{ x.titulo }} — {{ x.alvo }}</h4></div>
+  <div class="topo"><span class="tag {{ x.severidade }}">{{ L.sev[x.severidade] }}</span><h4>{{ x.regra }} · {{ x.titulo }} — {{ x.alvo }}</h4></div>
   <p>{{ x.detalhe }}</p>
-  <p class="mini"><b>Por quê:</b> {{ r.porque }}</p>
+  <p class="mini"><b>{{ L.porque }}</b> {{ r.porque }}</p>
   <ul class="mini">{% for c in r.como or [] %}<li>{{ c }}</li>{% endfor %}</ul>
   {% if r.exemplo %}<pre>{{ r.exemplo }}</pre>{% endif %}
   {% if r.links %}<p class="mini">{% for l in r.links %}<a href="{{ l[1] }}">{{ l[0] }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
@@ -113,15 +113,15 @@ td.num{text-align:right}
 
 {% if a.reescritas %}
 <div class="secao">
-<h2>Reescritas com IA</h2><p class="sub">Propostas geradas pelo modelo e validadas com EXPLAIN — revise antes de aplicar</p>
+<h2>{{ L.reescritas }}</h2><p class="sub">{{ L.reescritas_sub }}</p>
 {% for nome, r in a.reescritas.items() %}{% set p = r.proposta %}
 <h3>{{ nome }}</h3>
-<div class="aviso ia"><b>{{ p.estrategia }}</b> · {{ p.resumo }}<br><span class="mini">Validação: gold {{ '✓' if r.validacao.gold_ok else ('✗' if r.validacao.gold_ok == false else '–') }} · dataset {{ '✓' if r.validacao.dataset_ok else ('✗' if r.validacao.dataset_ok == false else '–') }} · modelo {{ r.modelo }}</span></div>
-{% if r.ddl_gold %}<p class="mini"><b>Tabela gold</b> · atualização: {{ (p.gold or {}).get('atualizacao','') }}</p><pre>{{ r.ddl_gold }}</pre>{% endif %}
-{% if p.dataset_sql %}<p class="mini"><b>Novo SQL do dataset</b></p><pre>{{ p.dataset_sql }}</pre>{% endif %}
-{% if p.metric_view_yaml %}<p class="mini"><b>Metric view (YAML)</b></p><pre>{{ p.metric_view_yaml }}</pre>{% endif %}
+<div class="aviso ia"><b>{{ p.estrategia }}</b> · {{ p.resumo }}<br><span class="mini">{{ L.validacao }}: gold {{ '✓' if r.validacao.gold_ok else ('✗' if r.validacao.gold_ok == false else '–') }} · dataset {{ '✓' if r.validacao.dataset_ok else ('✗' if r.validacao.dataset_ok == false else '–') }} · {{ L.modelo }} {{ r.modelo }}</span></div>
+{% if r.ddl_gold %}<p class="mini"><b>{{ L.tabela_gold }}</b> · {{ L.atualizacao }}: {{ (p.gold or {}).get('atualizacao','') }}</p><pre>{{ r.ddl_gold }}</pre>{% endif %}
+{% if p.dataset_sql %}<p class="mini"><b>{{ L.novo_sql }}</b></p><pre>{{ p.dataset_sql }}</pre>{% endif %}
+{% if p.metric_view_yaml %}<p class="mini"><b>{{ L.metric_view }}</b></p><pre>{{ p.metric_view_yaml }}</pre>{% endif %}
 <ul class="mini">{% for m in p.mudancas or [] %}<li><b>{{ m.o_que }}</b> — {{ m.por_que }}</li>{% endfor %}</ul>
-{% if p.validar %}<p class="mini"><b>Validar antes de aplicar:</b> {{ p.validar|join(' · ') }}</p>{% endif %}
+{% if p.validar %}<p class="mini"><b>{{ L.validar_antes }}</b> {{ p.validar|join(' · ') }}</p>{% endif %}
 {% endfor %}
 </div>
 {% endif %}

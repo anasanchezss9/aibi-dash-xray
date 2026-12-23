@@ -42,8 +42,11 @@ class Coletor:
                     _t.sleep(4 * (tentativa + 1))  # tabela de sistema ressincronizando: tenta de novo
                     continue
                 transitorio = any(x in msg for x in self.TRANSITORIOS)
-                self.erros.append({"etapa": etapa, "erro": ("indisponível no momento (a tabela de sistema está sincronizando); "
-                                                           "rode a análise de novo em alguns minutos") if transitorio else msg[:300],
+                self.erros.append({"etapa": etapa,
+                                   "erro": ("indisponível no momento (a tabela de sistema está sincronizando); "
+                                            "rode a análise de novo em alguns minutos") if transitorio else msg[:300],
+                                   "erro_en": ("unavailable right now (the system table is syncing); "
+                                               "run the analysis again in a few minutes") if transitorio else msg[:300],
                                    "transitorio": transitorio})
                 return None
             except Exception as e:  # noqa: BLE001
@@ -213,7 +216,7 @@ class Coletor:
             nonlocal feitos
             self.detalhar(o, tokens, contar_linhas)
             feitos += 1
-            self.progresso(f"Tabelas: {feitos}/{len(itens)}", feitos / max(len(itens), 1))
+            self.progresso((f"Tabelas: {feitos}/{len(itens)}", f"Tables: {feitos}/{len(itens)}"), feitos / max(len(itens), 1))
         with ThreadPoolExecutor(6) as pool:
             list(pool.map(um, itens))
         po = self._q("SELECT catalog_name, schema_name, table_name, operation_type, MAX(start_time) AS ultima, COUNT(*) AS vezes "
@@ -335,7 +338,7 @@ class Coletor:
                 g[k] = round(g[k], 2)
         por_dataset: dict = collections.defaultdict(lambda: {"execucoes": 0, "tempo_total_s": 0.0, "max_ms": 0})
         for g in grupos.values():
-            k = g["dataset"] or "(não identificado)"
+            k = g["dataset"] or "(não identificado)"  # chave de agrupamento; a tela mostra o rótulo localizado
             por_dataset[k]["execucoes"] += g["execucoes"]
             por_dataset[k]["tempo_total_s"] = round(por_dataset[k]["tempo_total_s"] + g["tempo_total_s"], 2)
             por_dataset[k]["max_ms"] = max(por_dataset[k]["max_ms"], g["max_ms"])
